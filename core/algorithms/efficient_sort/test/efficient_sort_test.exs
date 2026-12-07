@@ -44,7 +44,8 @@ defmodule EfficientSortTest do
     {"negatives odd", [0, -5, 7, -2, 3]},
     {"all equal", [5, 5, 5]},
     {"two elements", [2, 1]},
-    {"single element", [1]}
+    {"single element", [1]},
+    {"empty", []}
   ]
 
   @tree_inputs [
