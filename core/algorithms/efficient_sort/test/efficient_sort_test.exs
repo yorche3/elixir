@@ -1,8 +1,7 @@
 defmodule EfficientSortTest do
   use ExUnit.Case
-  doctest EfficientSort
 
-  test "greets the world" do
-    assert EfficientSort.hello() == :world
+  test "scaffold requires a contract suite" do
+    flunk("No tests configured: replace this scaffold sentinel with the contract suite")
   end
 end
