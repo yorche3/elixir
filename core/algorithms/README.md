@@ -13,6 +13,7 @@ Los módulos de esta fase usan **indicadores de fallo compatibles con el lenguaj
 | [`naive_sort/`](naive_sort/) | [05_Naive_Sort](https://yorche3.github.io/programming_languages/core/algorithms/05_Naive_Sort/) | `mix test` + `ExUnit` | 3 | ✅ |
 | [`data_structures_basics/`](data_structures_basics/) | [06_Data_Structures_Basics](https://yorche3.github.io/programming_languages/core/algorithms/06_Data_Structures_Basics/) | `mix test` + `ExUnit` | 4 | ✅ |
 | [`data_structures_advanced/`](data_structures_advanced/) | [07_Data_Structures_Advanced](https://yorche3.github.io/programming_languages/core/algorithms/07_Data_Structures_Advanced/) | `mix test` + `ExUnit` | 24 | ✅ |
+| [`efficient_sort/`](efficient_sort/) | [08_Efficient_Sort](https://yorche3.github.io/programming_languages/core/algorithms/08_Efficient_Sort/) | `mix test` + `ExUnit` | 17 | ✅ |
 
 ---
 
@@ -37,6 +38,16 @@ algorithms/
 │   ├── test/
 │   │   ├── test_helper.exs
 │   │   └── data_structures_basics_test.exs  # 4 tests (15 casos)
+│   └── README.md
+├── efficient_sort/              # 08_Efficient_Sort
+│   ├── mix.exs
+│   ├── lib/
+│   │   └── efficient_sort.ex
+│   ├── test/
+│   │   ├── test_helper.exs
+│   │   └── efficient_sort_test.exs        # 17 tests
+│   ├── .formatter.exs
+│   ├── .gitignore
 │   └── README.md
 └── naive_sort/                   # 05_Naive_Sort
     ├── mix.exs
@@ -83,6 +94,10 @@ mix test
 
 # Data Structures Advanced Tests
 cd ../data_structures_advanced
+mix test
+
+# Efficient Sort Tests
+cd ../efficient_sort
 mix test
 ```
 
