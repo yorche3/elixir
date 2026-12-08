@@ -177,6 +177,21 @@ defmodule EfficientSortTest do
       end
     end
 
+    test "sift_down returns absent for invalid bounds" do
+      arr = [1, 2, 3]
+
+      for {n, root} <- [{4, 0}, {-1, 0}, {3, -1}, {3, 3}, {2, 2}, {0, 0}] do
+        assert es(:sift_down, [arr, n, root]) == nil,
+               "sift_down n=#{n} root=#{root} should return absent for invalid bounds"
+      end
+
+      assert arr == [1, 2, 3],
+             "sift_down should not alter the sequence on invalid bounds"
+
+      assert es(:sift_down, [nil, 0, 0]) == nil,
+             "sift_down should return absent for absent input"
+    end
+
     test "sift_down restores the heap at the root" do
       broken = [1, 9, 8, 5, 6, 7]
       repaired = es(:sift_down, [broken, 6, 0])

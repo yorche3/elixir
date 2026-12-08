@@ -8,8 +8,14 @@ defmodule EfficientSort do
 
   Superficie de prueba (no es API de dominio): `heap_build/1` y `sift_down/3`
   permiten leer las invariantes del heap, y `rb_empty/0`, `rb_insert/2`,
-  `rb_to_sequence/1` y `rb_snapshot/1` las del arbol LLRB. `sift_down` exige
-  `0 <= root < n <= length(arr)`.
+  `rb_to_sequence/1` y `rb_snapshot/1` las del arbol LLRB. `sift_down` valida
+  `0 <= root < n <= length(arr)` y devuelve `nil` si la llamada es invalida.
+
+  Coste del heap: el almacenamiento plano es un `:array` de Erlang, con
+  lecturas y escrituras `O(log n)`, de modo que cada descenso cuesta
+  `O(log^2 n)` y construir o extraer todo, `O(n log^2 n)`; la conversion
+  lista <-> `:array` cuesta `O(n)`. Es el coste real de la adaptacion
+  persistente, no el `O(n log n)` del array mutable de la especificacion.
   """
 
   defmodule Node do
@@ -79,42 +85,80 @@ defmodule EfficientSort do
     merge(merge_sort(left), merge_sort(right))
   end
 
-  defp swap(list, i, j) do
-    t = List.to_tuple(list)
-    a = elem(t, i)
-    b = elem(t, j)
-    t |> put_elem(i, b) |> put_elem(j, a) |> Tuple.to_list()
+  # --- Heap sobre almacenamiento plano persistente --------------------------
+  # La guia §5.3 pide un heap plano y contar el coste real. El almacenamiento
+  # es un `:array` de Erlang: leer y escribir cuesta O(log n), asi que un
+  # intercambio son dos lecturas y dos escrituras O(log n), un descenso toca
+  # O(log n) niveles y cada `sift_down` cuesta O(log^2 n). Construir o extraer
+  # todo cuesta O(n log^2 n) y convertir lista <-> `:array`, O(n) por llamada
+  # publica. Una tupla copiada completa no justificaria estas cotas.
+
+  defp to_storage(list), do: :array.from_list(list)
+
+  defp from_storage(storage), do: :array.to_list(storage)
+
+  defp swap(storage, i, j) do
+    a = :array.get(i, storage)
+    b = :array.get(j, storage)
+    updated = :array.set(i, b, storage)
+    :array.set(j, a, updated)
   end
 
-  defp find_largest(list, n, i) do
-    t = List.to_tuple(list)
+  defp find_largest(storage, n, i) do
     left = 2 * i + 1
     right = left + 1
-    largest = if left < n and elem(t, left) > elem(t, i), do: left, else: i
-    if right < n and elem(t, right) > elem(t, largest), do: right, else: largest
+
+    largest =
+      if left < n and :array.get(left, storage) > :array.get(i, storage) do
+        left
+      else
+        i
+      end
+
+    if right < n and :array.get(right, storage) > :array.get(largest, storage) do
+      right
+    else
+      largest
+    end
   end
 
-  defp sift_down_impl(list, n, root) do
-    largest = find_largest(list, n, root)
+  defp sift_down_storage(storage, n, root) do
+    largest = find_largest(storage, n, root)
 
     if largest != root do
-      list |> swap(root, largest) |> sift_down_impl(n, largest)
+      storage |> swap(root, largest) |> sift_down_storage(n, largest)
     else
-      list
+      storage
+    end
+  end
+
+  defp build_storage(storage, n) do
+    Enum.reduce((div(n, 2) - 1)..0//-1, storage, fn i, acc -> sift_down_storage(acc, n, i) end)
+  end
+
+  defp valid_bounds?(size, n, root), do: n >= 0 and n <= size and root >= 0 and root < n
+
+  @doc """
+  Restaura la propiedad de max-heap en las `n` primeras posiciones desde `root`
+  y devuelve una lista nueva. Devuelve `nil` sin tocar la secuencia si la
+  entrada es ausencia o si la llamada es invalida: `n < 0`, `n > length(arr)`,
+  `root < 0` o `root >= n`.
+  """
+  @spec sift_down(sequence() | nil, integer(), integer()) :: sequence() | nil
+  def sift_down(nil, _n, _root), do: nil
+
+  def sift_down(list, n, root) do
+    if valid_bounds?(length(list), n, root) do
+      list |> to_storage() |> sift_down_storage(n, root) |> from_storage()
+    else
+      nil
     end
   end
 
   @doc """
-  Restaura la propiedad de max-heap en las `n` primeras posiciones desde
-  `root`; exige `0 <= root < n <= length(arr)`. `nil` es ausencia.
-  """
-  @spec sift_down(sequence() | nil, integer(), integer()) :: sequence() | nil
-  def sift_down(nil, _n, _root), do: nil
-  def sift_down(list, n, root), do: sift_down_impl(list, n, root)
-
-  @doc """
-  Construye un max-heap bottom-up, de `div(n, 2) - 1` hasta 0. Una lista de
-  longitud menor o igual a 1 ya es un heap valido. `nil` es ausencia.
+  Construye un max-heap bottom-up, de `div(n, 2) - 1` hasta 0, y devuelve una
+  lista nueva. Una lista de longitud menor o igual a 1 ya es un heap valido.
+  `nil` es ausencia. Coste O(n log^2 n) con las actualizaciones del `:array`.
   """
   @spec heap_build(sequence() | nil) :: sequence() | nil
   def heap_build(nil), do: nil
@@ -125,16 +169,17 @@ defmodule EfficientSort do
     if n <= 1 do
       list
     else
-      Enum.reduce((div(n, 2) - 1)..0//-1, list, fn i, acc -> sift_down_impl(acc, n, i) end)
+      list |> to_storage() |> build_storage(n) |> from_storage()
     end
   end
 
-  defp extract_all(list, 1), do: list
+  defp extract_all(storage, 1), do: storage
 
-  defp extract_all(list, n) do
-    swapped = swap(list, 0, n - 1)
-    sifted = sift_down(swapped, n - 1, 0)
-    extract_all(sifted, n - 1)
+  defp extract_all(storage, n) do
+    storage
+    |> swap(0, n - 1)
+    |> sift_down_storage(n - 1, 0)
+    |> extract_all(n - 1)
   end
 
   @doc """
@@ -146,12 +191,11 @@ defmodule EfficientSort do
 
   def heap_sort(list) do
     n = length(list)
-    heap = heap_build(list)
 
     if n <= 1 do
-      heap
+      list
     else
-      extract_all(heap, n)
+      list |> to_storage() |> build_storage(n) |> extract_all(n) |> from_storage()
     end
   end
 
